@@ -10,6 +10,7 @@ import { LanguageSwitcher } from "@/components/marketing/language-switcher";
 import { SiteNav } from "@/components/marketing/site-nav";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
+import { contentLanguagePairs } from "@/lib/seo/language-pairs";
 import { SITE_URL } from "@/lib/seo/site";
 
 type Props = {
@@ -71,6 +72,8 @@ export default async function LocaleLayout({ children, params }: Props) {
       <header className="relative flex items-center justify-between border-b border-border px-4 py-3 sm:px-6 print:hidden">
         <a
           href={`/${locale}`}
+          // En móviles estrechos el nombre se oculta y quedaría un enlace mudo.
+          aria-label={t("siteName")}
           className="flex min-w-0 items-center gap-2 text-lg font-bold text-brand"
         >
           <Logo size={28} />
@@ -79,7 +82,7 @@ export default async function LocaleLayout({ children, params }: Props) {
         </a>
         <div className="flex items-center gap-2 sm:gap-5">
           <SiteNav />
-          <LanguageSwitcher />
+          <LanguageSwitcher pairs={contentLanguagePairs()} />
           <AccountNavLink />
         </div>
       </header>

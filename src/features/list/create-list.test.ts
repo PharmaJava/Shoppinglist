@@ -79,6 +79,18 @@ describe("crear una lista con productos", () => {
     expect(new Set(claves).size).toBe(claves.length);
   });
 
+  /** La web se despliega antes de que nadie aplique la migración: la compra
+   *  no puede mandar columnas que la base quizá no tiene. */
+  it("una lista de la compra no manda columnas de la migración 0018", async () => {
+    await createListFromInput("leche pan", "es", "Mi lista");
+
+    const [lista, productos] = servidor.peticiones;
+    expect(Object.keys(lista?.filas as object)).not.toContain("kind");
+    for (const fila of (productos?.filas ?? []) as object[]) {
+      expect(Object.keys(fila)).not.toContain("section_id");
+    }
+  });
+
   it("primero la lista y después sus productos", async () => {
     await createListFromInput("leche pan", "es", "Mi lista");
 

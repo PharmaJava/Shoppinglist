@@ -33,7 +33,9 @@
   --on-surface: oklch(0.2 0 0);
   --on-surface-muted: oklch(0.45 0 0);
   --border: oklch(0.9 0 0);
-  --brand: var(--color-brand-500);
+  /* El 600 y no el 500: con texto blanco (o como texto sobre blanco) el 500
+     se quedaba en 3,26 de contraste, por debajo del 4,5 legible. */
+  --brand: var(--color-brand-600);
   --brand-contrast: oklch(1 0 0);
   --accent: var(--color-accent-500);
 }
@@ -73,6 +75,8 @@ html {
 }
 
 body {
+  /* Hueco para el aviso de cookies mientras está abierto (ver CookieBanner). */
+  padding-bottom: var(--consent-h, 0px);
   background: var(--surface);
   color: var(--on-surface);
   font-family: var(--font-sans);
@@ -119,6 +123,7 @@ body {
   body {
     height: auto;
     min-height: 0;
+    padding-bottom: 0;
   }
 }
 

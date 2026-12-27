@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { PremiumGate } from "@/components/billing/premium-gate";
 import type { List, ListItem } from "@/features/list/types";
+import { useEscape } from "./use-escape";
 
 export type AccionFinal = "nada" | "vaciar" | "borrar" | "archivar" | "despensa";
 
@@ -38,6 +39,9 @@ export function FinishSheet({
   const [ocupado, setOcupado] = useState<AccionFinal | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Mientras se está haciendo algo no se cierra: quedaría a medias sin aviso.
+  useEscape(onCerrar, ocupado === null);
+
   async function elegir(accion: AccionFinal) {
     if (ocupado) return;
     setOcupado(accion);
@@ -55,7 +59,7 @@ export function FinishSheet({
   const total = pendientes.length + marcados.length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center print:hidden sm:items-center">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center print:hidden sm:items-center">
       <button
         type="button"
         aria-label={t("close")}

@@ -192,7 +192,7 @@
     "eyebrow": "Sin registro · Tiempo real · Funciona sin conexión",
     "title": "La lista de la compra que comparte toda la familia",
     "subtitle": "Escribe tu primer producto y crea la lista. Compártela por WhatsApp: todos podéis añadir y marcar mientras compráis, sin instalar nada.",
-    "quickAddPlaceholder": "Ej. leche, pan, tomates… o pega tu lista",
+    "quickAddPlaceholder": "Ej. leche, pan, tomates…",
     "createButton": "Crear mi lista",
     "creating": "Creando…",
     "createError": "No se pudo crear la lista. Inténtalo de nuevo.",
@@ -680,6 +680,7 @@
     "restart": "Empezar de nuevo",
     "restartConfirm": "¿Desmarcar todo para la próxima vez?",
     "restartYes": "Desmarcar todo",
-    "restartNo": "Cancelar"
+    "restartNo": "Cancelar",
+    "unavailable": "Las listas de equipaje aún no están disponibles."
   }
 }

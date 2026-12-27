@@ -265,6 +265,47 @@ describe("varios productos escritos sin comas", () => {
     ]);
   });
 
+  /** Una sola cantidad no puede anular la separación de todo lo demás. */
+  it("la cantidad viaja con su producto y el resto se separa igual", () => {
+    expect(parseVoiceTranscript("leche pan 2 kg de tomates, huevos", "es")).toEqual([
+      { name: "Leche", qty: null, unit: null },
+      { name: "Pan", qty: null, unit: null },
+      { name: "Tomates", qty: 2, unit: "kg" },
+      { name: "Huevos", qty: null, unit: null },
+    ]);
+  });
+
+  it("si las cantidades van detrás, cada una se queda con lo suyo", () => {
+    expect(parseVoiceTranscript("leche 2 pan 3", "es")).toEqual([
+      { name: "Leche", qty: 2, unit: null },
+      { name: "Pan", qty: 3, unit: null },
+    ]);
+    expect(parseVoiceTranscript("leche x3 pan", "es")).toEqual([
+      { name: "Leche", qty: 3, unit: null },
+      { name: "Pan", qty: null, unit: null },
+    ]);
+  });
+
+  /** Con la cantidad sólo delante o detrás es un nombre de varias palabras, y
+   *  partirlo inventa productos. */
+  it.each([
+    ["2 bottles of orange juice", "en"],
+    ["zumo naranja 2 l", "es"],
+    ["2 paquetes de galletas chocolate", "es"],
+    ["yogur fresas 4", "es"],
+    ["2 leche pan 3", "es"],
+    ["leche 2 litros pan", "es"],
+    ["pan leche x3", "es"],
+    ["yogur 0 azúcar", "es"],
+    ["2 yogur 0 azúcar", "es"],
+    ["galletas 5 cereales", "es"],
+    ["zumo 100 naranja", "es"],
+    ["harina 00 pizza", "es"],
+    ["yogurt 0 sugar", "en"],
+  ] as const)("«%s» sigue siendo un solo producto", (escrito, idioma) => {
+    expect(parseVoiceTranscript(escrito, idioma)).toHaveLength(1);
+  });
+
   it("y también en inglés", () => {
     const result = parseVoiceTranscript("milk bread tomatoes", "en");
 

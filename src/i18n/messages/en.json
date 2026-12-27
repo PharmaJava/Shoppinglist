@@ -78,7 +78,7 @@
     "eyebrow": "No sign-up · Real-time · Works offline",
     "title": "The shopping list your whole family can share",
     "subtitle": "Type your first item and create the list. Share the link: everyone can add and check items while you shop, with nothing to install.",
-    "quickAddPlaceholder": "e.g. milk, bread, tomatoes… or paste your list",
+    "quickAddPlaceholder": "E.g. milk, bread, tomatoes…",
     "createButton": "Create my list",
     "creating": "Creating…",
     "createError": "Couldn't create the list. Please try again.",
@@ -680,6 +680,7 @@
     "restart": "Start over",
     "restartConfirm": "Untick everything for next time?",
     "restartYes": "Untick all",
-    "restartNo": "Cancel"
+    "restartNo": "Cancel",
+    "unavailable": "Packing lists aren't available yet."
   }
 }

@@ -4,11 +4,19 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { getCurrentUserId } from "@/lib/supabase/get-current-user-id";
 import type { ListKind, ListRole, Locale } from "@/lib/supabase/types";
 import { queueRowMutation } from "@/lib/sync/flush";
+import { isMissingTable, withoutEmptySection } from "@/lib/sync/schema-compat";
 import { categorize } from "./categorize";
 import { recordProductPrice, recordProductsAdded } from "./history";
 import { type ParsedVoiceItem, parseVoiceTranscript } from "./parse-voice";
 import { keyAtEnd } from "./sort-key";
 import type { Category, List, ListItem, ListSection, ListWithItems } from "./types";
+
+export class PackingUnavailableError extends Error {
+  constructor() {
+    super("packing_unavailable");
+    this.name = "PackingUnavailableError";
+  }
+}
 
 /**
  * Crea una lista vacía (el propietario se añade solo, vía trigger). Requiere
@@ -21,10 +29,19 @@ export async function createList(title: string, kind: ListKind = "shopping"): Pr
 
   const { data, error } = await supabase
     .from("lists")
-    .insert({ id: crypto.randomUUID(), title, owner_id: ownerId, kind })
+    // `kind` sólo viaja cuando no es el de serie: sin la migración 0018 la
+    // columna no existe y crear una lista de la compra fallaría.
+    .insert({
+      id: crypto.randomUUID(),
+      title,
+      owner_id: ownerId,
+      ...(kind === "shopping" ? {} : { kind }),
+    })
     .select()
     .single();
 
+  // PGRST204: la columna no existe, o sea, falta la migración 0018.
+  if (kind === "packing" && error?.code === "PGRST204") throw new PackingUnavailableError();
   if (error || !data) throw new Error(error?.message ?? "No se pudo crear la lista.");
   return data;
 }
@@ -163,7 +180,7 @@ async function saveInitialRows(sections: ListSection[], items: ListItem[]): Prom
   }
 
   if (items.length === 0) return;
-  const { error } = await supabase.from("list_items").upsert(items);
+  const { error } = await supabase.from("list_items").upsert(withoutEmptySection(items));
   if (!error) return;
 
   for (const row of items) await queueRowMutation("list_items", row);
@@ -469,6 +486,13 @@ export async function duplicateList(
   return { list, items, sections };
 }
 
+export class ListNotFoundError extends Error {
+  constructor() {
+    super("Lista no encontrada.");
+    this.name = "ListNotFoundError";
+  }
+}
+
 export async function fetchListWithItems(listId: string): Promise<ListWithItems> {
   const supabase = getSupabaseBrowserClient();
 
@@ -494,9 +518,11 @@ export async function fetchListWithItems(listId: string): Promise<ListWithItems>
       .order("sort_key", { ascending: true }),
   ]);
 
+  // PGRST116: no hay fila que esta persona pueda ver. Reintentar no lo cambia.
+  if (listError?.code === "PGRST116" || (!listError && !list)) throw new ListNotFoundError();
   if (listError || !list) throw new Error(listError?.message ?? "Lista no encontrada.");
   if (itemsError) throw new Error(itemsError.message);
-  if (sectionsError) throw new Error(sectionsError.message);
+  if (sectionsError && !isMissingTable(sectionsError)) throw new Error(sectionsError.message);
 
   return { list, items: items ?? [], sections: sections ?? [] };
 }

@@ -109,7 +109,7 @@ function ShareFallback({
   const t = useTranslations("list");
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center print:hidden">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 sm:items-center print:hidden">
       <div className="relative z-10 flex w-full max-w-md flex-col gap-3 rounded-t-2xl bg-surface-raised p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl">
         <h2 className="font-semibold text-lg text-on-surface">{t("shareError")}</h2>
         <p className="break-words rounded-card bg-surface-muted p-3 font-mono text-on-surface-muted text-xs">

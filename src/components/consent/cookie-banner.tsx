@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ASKED_CATEGORIES, type ConsentCategory } from "@/features/consent/categories";
 import { CONSENT_OPEN_EVENT, isGranted } from "@/features/consent/consent";
 import { useConsent } from "@/features/consent/use-consent";
@@ -28,6 +28,21 @@ export function CookieBanner() {
   const { consent, cargando, aceptarTodo, rechazarTodo, guardarEleccion } = useConsent();
   const [abiertoAMano, setAbiertoAMano] = useState(false);
   const [eligiendo, setEligiendo] = useState(false);
+
+  // El aviso va fijo abajo: se publica su alto para que la página le haga
+  // sitio y las barras pegadas abajo —añadir productos— queden por encima.
+  const medir = useCallback((aviso: HTMLElement | null) => {
+    if (!aviso) return;
+    const raiz = document.documentElement;
+    const publicar = () => raiz.style.setProperty("--consent-h", `${aviso.offsetHeight}px`);
+    publicar();
+    const observador = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(publicar);
+    observador?.observe(aviso);
+    return () => {
+      observador?.disconnect();
+      raiz.style.removeProperty("--consent-h");
+    };
+  }, []);
 
   // El enlace del pie lo vuelve a abrir cuando ya se había contestado.
   useEffect(() => {
@@ -57,12 +72,13 @@ export function CookieBanner() {
     // pantalla— y no un `dialog`: esto no atrapa el foco ni bloquea la
     // página, así que anunciarlo como diálogo sería prometer lo que no hace.
     <section
+      ref={medir}
       aria-label={t("title")}
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-surface-raised px-4 py-4 shadow-[0_-4px_16px_-8px_rgb(0_0_0/0.25)] print:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 max-h-[60dvh] overflow-y-auto border-t border-border bg-surface-raised px-4 py-3 shadow-[0_-4px_16px_-8px_rgb(0_0_0/0.25)] print:hidden"
     >
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <p className="flex-1 text-sm text-on-surface">
+          <p className="flex-1 text-xs leading-snug text-on-surface sm:text-sm">
             {t("body")}{" "}
             <Link href="/privacidad" className="text-brand underline">
               {t("more")}

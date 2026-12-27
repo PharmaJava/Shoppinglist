@@ -156,31 +156,92 @@ export function parseVoiceTranscript(transcript: string, locale: Locale): Parsed
   return dedupe(segments.map((segment) => parseSegment(segment)));
 }
 
+interface Pieza {
+  tipo: "producto" | "cantidad" | "veces";
+  texto: string;
+  /** «2 kg de»: con unidad y «de» se sabe que acompaña a lo que viene. */
+  clara: boolean;
+}
+
 /**
  * "leche pan tomate" son tres cosas, no una.
  *
- * Escribir sin comas es lo natural cuando se va rápido, y hasta ahora eso
- * creaba un único producto llamado "Leche pan tomate". Pero separar por
+ * Escribir sin comas es lo natural cuando se va rápido. Pero separar por
  * espacios a secas rompería "carne picada", "papel higiénico" o "queso de
  * cabra", que son un producto con nombre de dos palabras y son igual de
  * frecuentes.
  *
- * La regla que distingue un caso del otro: se parte **sólo si cada palabra,
- * ella sola, es un producto conocido** —del diccionario o del catálogo—. En
- * "carne picada", "picada" no lo es, así que no se toca. Equivocarse hacia
- * este lado es lo correcto: dejar junto lo que iba separado se arregla
- * borrando una línea; partir "carne picada" en dos deja al usuario con dos
- * productos que no existen.
+ * La regla que distingue un caso del otro: se parte **sólo si cada palabra que
+ * no sea una cantidad es, ella sola, un producto conocido** —del diccionario o
+ * del catálogo—. En "carne picada", "picada" no lo es, así que no se toca.
+ * Equivocarse hacia este lado es lo correcto: dejar junto lo que iba separado
+ * se arregla borrando una línea; partir "carne picada" en dos deja al usuario
+ * con dos productos que no existen.
  *
- * Las cantidades no estorban: un número o un "de" nunca es un producto
- * conocido, así que "dos litros de leche" ni se plantea partirse.
+ * Con cantidades sólo se parte si hay una **en medio** de la frase y no deja
+ * dudas: "leche pan 2 kg de tomates" son leche, pan y 2 kg de tomates; "leche
+ * 2 pan 3", cada cosa con la suya. Con la cantidad sólo al principio o al
+ * final, o con un número suelto en medio, es un producto de varias palabras
+ * ("zumo naranja 2 l", "yogur 0 azúcar", "galletas 5 cereales").
  */
 function separarProductosSueltos(segment: string, locale: Locale): string[] {
   const words = segment.split(/\s+/).filter(Boolean);
   if (words.length < 2) return [segment];
-  if (!words.every((word) => isKnownProduct(word, locale))) return [segment];
 
-  return words;
+  const piezas: Pieza[] = [];
+  for (let i = 0; i < words.length; ) {
+    const palabra = words[i] as string;
+    const veces = /^[x×]\d+([.,]\d+)?$/.test(palabra);
+    const cantidad = veces ? null : readAmount(words, i);
+    const largo = veces ? 1 : (cantidad?.words ?? 0);
+
+    if (largo) {
+      const conector = TODOS_LOS_CONECTORES.includes(words[i + largo] ?? "") ? 1 : 0;
+      piezas.push({
+        tipo: veces ? "veces" : "cantidad",
+        texto: words.slice(i, i + largo + conector).join(" "),
+        clara: Boolean(cantidad?.unit) && conector === 1,
+      });
+      i += largo + conector;
+    } else {
+      if (!isKnownProduct(palabra, locale)) return [segment];
+      piezas.push({ tipo: "producto", texto: palabra, clara: false });
+      i += 1;
+    }
+  }
+
+  const primero = piezas.findIndex((pieza) => pieza.tipo === "producto");
+  const ultimo = piezas.findLastIndex((pieza) => pieza.tipo === "producto");
+  const enMedio = piezas.filter((p, i) => p.tipo !== "producto" && i > primero && i < ultimo);
+  const hayCantidad = piezas.some((pieza) => pieza.tipo !== "producto");
+  if (hayCantidad && enMedio.length === 0) return [segment];
+
+  // Si empieza por producto y acaba en cantidad, van detrás de cada cosa
+  // ("leche 2 pan 3"). "x3" va detrás siempre.
+  const detras = piezas[0]?.tipo === "producto" && piezas.at(-1)?.tipo !== "producto";
+
+  // "galletas 5 cereales" o "leche 2 litros pan": no se sabe si el número es
+  // del nombre o de quién es. Se deja junto. «0» nunca es una cantidad.
+  const dudosa = (pieza: Pieza) =>
+    pieza.tipo === "cantidad" && (/^0+$/.test(pieza.texto) || (!detras && !pieza.clara));
+  if (enMedio.some(dudosa)) return [segment];
+
+  const trozos: string[] = [];
+  let pendiente: string[] = [];
+
+  for (const pieza of piezas) {
+    if (pieza.tipo === "producto") {
+      trozos.push([...pendiente, pieza.texto].join(" "));
+      pendiente = [];
+    } else if ((detras || pieza.tipo === "veces") && trozos.length > 0) {
+      trozos[trozos.length - 1] += ` ${pieza.texto}`;
+    } else {
+      pendiente.push(pieza.texto);
+    }
+  }
+
+  // Un solo producto se devuelve tal cual se escribió.
+  return trozos.length > 1 && pendiente.length === 0 ? trozos : [segment];
 }
 
 /**

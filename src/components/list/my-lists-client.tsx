@@ -9,6 +9,7 @@ import {
   duplicateList,
   fetchMyLists,
   type ListSummary,
+  PackingUnavailableError,
   setListArchived,
 } from "@/features/list/api";
 import { estadoFinal, horasRestantes } from "@/features/list/auto-finish";
@@ -260,7 +261,13 @@ function NewListForm() {
       openNewList({ list: await createList(value, kind), items: [], sections: [] });
     } catch (err) {
       console.error("No se pudo crear la lista:", err);
-      setErrorMessage(err instanceof Error ? err.message : String(err));
+      setErrorMessage(
+        err instanceof PackingUnavailableError
+          ? tPacking("unavailable")
+          : err instanceof Error
+            ? err.message
+            : String(err),
+      );
       setPending(false);
     }
   }

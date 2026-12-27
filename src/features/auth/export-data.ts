@@ -1,5 +1,6 @@
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { getCurrentUserId } from "@/lib/supabase/get-current-user-id";
+import { isMissingTable } from "@/lib/sync/schema-compat";
 import { buildExport, type ExportedData, type ExportedTemplate } from "./export-shape";
 
 export type { ExportedData, ExportedList } from "./export-shape";
@@ -47,7 +48,7 @@ export async function exportMyData(): Promise<ExportedData> {
       ];
 
   if (items.error) throw new Error(items.error.message);
-  if (sections.error) throw new Error(sections.error.message);
+  if (sections.error && !isMissingTable(sections.error)) throw new Error(sections.error.message);
 
   return buildExport({
     userId,

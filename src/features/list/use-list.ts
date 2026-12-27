@@ -3,8 +3,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { ListItemRow, ListSectionRow } from "@/lib/supabase/types";
-import { fetchListWithItems } from "./api";
-import { subscribeToList } from "./realtime";
+import { fetchListWithItems, ListNotFoundError } from "./api";
+import { subscribeToList, subscribeToSections } from "./realtime";
 import type { ListWithItems } from "./types";
 
 /** Aplica una fila que llega por tiempo real: la quita si está borrada, la
@@ -27,6 +27,9 @@ export function useList(listId: string) {
     queryKey,
     queryFn: () => fetchListWithItems(listId),
     enabled: Boolean(listId),
+    // Con la red floja se reintenta; si la lista no está, se dice enseguida en
+    // vez de dejar «Cargando…» siete segundos sin salida.
+    retry: (intentos, error) => !(error instanceof ListNotFoundError) && intentos < 3,
   });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: queryKey se deriva de listId; incluir queryClient/queryKey causaría una resuscripción innecesaria en cada render.
@@ -49,13 +52,6 @@ export function useList(listId: string) {
           current ? { ...current, list } : current,
         );
       },
-      onSection: (incoming) => {
-        queryClient.setQueryData<ListWithItems>(queryKey, (current) =>
-          current
-            ? { ...current, sections: upsertRow<ListSectionRow>(current.sections, incoming) }
-            : current,
-        );
-      },
     });
 
     const resync = () => {
@@ -73,6 +69,20 @@ export function useList(listId: string) {
       window.removeEventListener("online", resync);
     };
   }, [listId]);
+
+  const isPacking = query.data?.list.kind === "packing";
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: igual que arriba, la clave sale de listId.
+  useEffect(() => {
+    if (!listId || !isPacking) return;
+    return subscribeToSections(listId, (incoming) => {
+      queryClient.setQueryData<ListWithItems>(queryKey, (current) =>
+        current
+          ? { ...current, sections: upsertRow<ListSectionRow>(current.sections, incoming) }
+          : current,
+      );
+    });
+  }, [listId, isPacking]);
 
   return query;
 }

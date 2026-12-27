@@ -69,7 +69,8 @@ vi.mock("@/lib/supabase/client", () => {
           select: () => ({
             single: async () => {
               servidor.peticiones.push({ tabla, filas: fila });
-              const guardada = { archived_at: null, budget_cents: null, ...fila };
+              // `kind` con su valor de serie, como hace la base.
+              const guardada = { archived_at: null, budget_cents: null, kind: "shopping", ...fila };
               filasDe(tabla).push(guardada);
               return { data: guardada, error: null };
             },
@@ -148,7 +149,8 @@ describe("listas de equipaje", () => {
   it("y si no se dice nada, son de la compra", async () => {
     await createList("Sábado");
 
-    expect(servidor.peticiones[0]?.filas).toMatchObject({ kind: "shopping" });
+    // No viaja: la base pone «shopping» sola, y sin la 0018 ni existe.
+    expect(servidor.peticiones[0]?.filas).not.toHaveProperty("kind");
   });
 
   /** Por la cola, como los productos: la maleta se hace sin cobertura. */
