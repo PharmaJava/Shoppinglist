@@ -280,10 +280,24 @@ describe("varios productos escritos sin comas", () => {
       { name: "Leche", qty: 2, unit: null },
       { name: "Pan", qty: 3, unit: null },
     ]);
-    expect(parseVoiceTranscript("pan leche x3", "es")).toEqual([
-      { name: "Pan", qty: null, unit: null },
+    expect(parseVoiceTranscript("leche x3 pan", "es")).toEqual([
       { name: "Leche", qty: 3, unit: null },
+      { name: "Pan", qty: null, unit: null },
     ]);
+  });
+
+  /** Con la cantidad sólo delante o detrás es un nombre de varias palabras, y
+   *  partirlo inventa productos. */
+  it.each([
+    ["2 bottles of orange juice", "en"],
+    ["zumo naranja 2 l", "es"],
+    ["2 paquetes de galletas chocolate", "es"],
+    ["yogur fresas 4", "es"],
+    ["2 leche pan 3", "es"],
+    ["leche 2 litros pan", "es"],
+    ["pan leche x3", "es"],
+  ] as const)("«%s» sigue siendo un solo producto", (escrito, idioma) => {
+    expect(parseVoiceTranscript(escrito, idioma)).toHaveLength(1);
   });
 
   it("y también en inglés", () => {

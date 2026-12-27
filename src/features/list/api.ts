@@ -11,6 +11,13 @@ import { type ParsedVoiceItem, parseVoiceTranscript } from "./parse-voice";
 import { keyAtEnd } from "./sort-key";
 import type { Category, List, ListItem, ListSection, ListWithItems } from "./types";
 
+export class PackingUnavailableError extends Error {
+  constructor() {
+    super("packing_unavailable");
+    this.name = "PackingUnavailableError";
+  }
+}
+
 /**
  * Crea una lista vacía (el propietario se añade solo, vía trigger). Requiere
  * red: es el único punto de entrada que garantiza que la lista existe en el
@@ -33,6 +40,8 @@ export async function createList(title: string, kind: ListKind = "shopping"): Pr
     .select()
     .single();
 
+  // PGRST204: la columna no existe, o sea, falta la migración 0018.
+  if (kind === "packing" && error?.code === "PGRST204") throw new PackingUnavailableError();
   if (error || !data) throw new Error(error?.message ?? "No se pudo crear la lista.");
   return data;
 }

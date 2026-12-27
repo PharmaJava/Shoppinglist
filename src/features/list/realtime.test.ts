@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ListItemRow, ListRow } from "@/lib/supabase/types";
-import { resetListSubscriptions, subscribeToList } from "./realtime";
+import { resetListSubscriptions, subscribeToList, subscribeToSections } from "./realtime";
 
 /**
  * Réplica de lo que hace supabase-js y que provocó el fallo: `channel()`
@@ -184,5 +184,26 @@ describe("subscribeToList", () => {
     canales.get("list:l1")?.emit({ eventType: "DELETE", new: {}, old: {} }, 0);
 
     expect(handlers.onItem).not.toHaveBeenCalled();
+  });
+});
+
+describe("subscribeToSections", () => {
+  /** En canal aparte: sin la migración 0018 ese canal falla, y el de los
+   *  productos tiene que seguir vivo. */
+  it("no comparte canal con los productos", () => {
+    subscribeToList("l1", { onItem: vi.fn(), onList: vi.fn() });
+    subscribeToSections("l1", vi.fn());
+
+    expect([...canales.keys()]).toEqual(["list:l1", "sections:l1"]);
+  });
+
+  it("el último en irse cierra el canal", () => {
+    const primero = subscribeToSections("l1", vi.fn());
+    const segundo = subscribeToSections("l1", vi.fn());
+
+    primero();
+    expect(removidos).toEqual([]);
+    segundo();
+    expect(removidos).toEqual(["sections:l1"]);
   });
 });

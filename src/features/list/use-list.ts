@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { ListItemRow, ListSectionRow } from "@/lib/supabase/types";
 import { fetchListWithItems, ListNotFoundError } from "./api";
-import { subscribeToList } from "./realtime";
+import { subscribeToList, subscribeToSections } from "./realtime";
 import type { ListWithItems } from "./types";
 
 /** Aplica una fila que llega por tiempo real: la quita si está borrada, la
@@ -52,13 +52,6 @@ export function useList(listId: string) {
           current ? { ...current, list } : current,
         );
       },
-      onSection: (incoming) => {
-        queryClient.setQueryData<ListWithItems>(queryKey, (current) =>
-          current
-            ? { ...current, sections: upsertRow<ListSectionRow>(current.sections, incoming) }
-            : current,
-        );
-      },
     });
 
     const resync = () => {
@@ -76,6 +69,20 @@ export function useList(listId: string) {
       window.removeEventListener("online", resync);
     };
   }, [listId]);
+
+  const isPacking = query.data?.list.kind === "packing";
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: igual que arriba, la clave sale de listId.
+  useEffect(() => {
+    if (!listId || !isPacking) return;
+    return subscribeToSections(listId, (incoming) => {
+      queryClient.setQueryData<ListWithItems>(queryKey, (current) =>
+        current
+          ? { ...current, sections: upsertRow<ListSectionRow>(current.sections, incoming) }
+          : current,
+      );
+    });
+  }, [listId, isPacking]);
 
   return query;
 }

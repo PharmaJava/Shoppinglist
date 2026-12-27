@@ -156,6 +156,13 @@ export function parseVoiceTranscript(transcript: string, locale: Locale): Parsed
   return dedupe(segments.map((segment) => parseSegment(segment)));
 }
 
+interface Pieza {
+  tipo: "producto" | "cantidad" | "veces";
+  texto: string;
+  /** Cantidad con unidad y sin «de»: no dice a quién acompaña. */
+  suelta: boolean;
+}
+
 /**
  * "leche pan tomate" son tres cosas, no una.
  *
@@ -171,39 +178,60 @@ export function parseVoiceTranscript(transcript: string, locale: Locale): Parsed
  * se arregla borrando una línea; partir "carne picada" en dos deja al usuario
  * con dos productos que no existen.
  *
- * La cantidad viaja con su producto: "leche pan 2 kg de tomates" son leche,
- * pan y 2 kg de tomates. Si la frase acaba en cantidad y no empieza por ella
- * ("leche 2 pan 3"), es que van detrás de cada cosa.
+ * Con cantidades sólo se parte si hay una **en medio** de la frase, con
+ * productos a los dos lados: "leche pan 2 kg de tomates" son leche, pan y 2 kg
+ * de tomates. Con la cantidad sólo al principio o al final es un producto de
+ * varias palabras ("zumo naranja 2 l", "2 bottles of orange juice").
  */
 function separarProductosSueltos(segment: string, locale: Locale): string[] {
   const words = segment.split(/\s+/).filter(Boolean);
   if (words.length < 2) return [segment];
 
-  const piezas: Array<{ cantidad: boolean; texto: string }> = [];
+  const piezas: Pieza[] = [];
   for (let i = 0; i < words.length; ) {
     const palabra = words[i] as string;
-    const largo = /^[x×]\d+([.,]\d+)?$/.test(palabra) ? 1 : readAmount(words, i)?.words;
+    const veces = /^[x×]\d+([.,]\d+)?$/.test(palabra);
+    const cantidad = veces ? null : readAmount(words, i);
+    const largo = veces ? 1 : (cantidad?.words ?? 0);
 
     if (largo) {
-      const conConector = TODOS_LOS_CONECTORES.includes(words[i + largo] ?? "") ? 1 : 0;
-      piezas.push({ cantidad: true, texto: words.slice(i, i + largo + conConector).join(" ") });
-      i += largo + conConector;
+      const conector = TODOS_LOS_CONECTORES.includes(words[i + largo] ?? "") ? 1 : 0;
+      piezas.push({
+        tipo: veces ? "veces" : "cantidad",
+        texto: words.slice(i, i + largo + conector).join(" "),
+        suelta: Boolean(cantidad?.unit) && !conector,
+      });
+      i += largo + conector;
     } else {
       if (!isKnownProduct(palabra, locale)) return [segment];
-      piezas.push({ cantidad: false, texto: palabra });
+      piezas.push({ tipo: "producto", texto: palabra, suelta: false });
       i += 1;
     }
   }
 
-  const detras = piezas.at(-1)?.cantidad === true && piezas[0]?.cantidad === false;
+  const primero = piezas.findIndex((pieza) => pieza.tipo === "producto");
+  const ultimo = piezas.findLastIndex((pieza) => pieza.tipo === "producto");
+  const enMedio = piezas.filter((p, i) => p.tipo !== "producto" && i > primero && i < ultimo);
+  const hayCantidad = piezas.some((pieza) => pieza.tipo !== "producto");
+  if (hayCantidad && enMedio.length === 0) return [segment];
+
+  // Si empieza por producto y acaba en cantidad, van detrás de cada cosa
+  // ("leche 2 pan 3"). "x3" va detrás siempre.
+  const detras = piezas[0]?.tipo === "producto" && piezas.at(-1)?.tipo !== "producto";
+
+  // "leche 2 litros pan": no se sabe de quién son los litros. Se deja junto.
+  if (!detras && enMedio.some((pieza) => pieza.tipo === "cantidad" && pieza.suelta)) {
+    return [segment];
+  }
+
   const trozos: string[] = [];
   let pendiente: string[] = [];
 
   for (const pieza of piezas) {
-    if (!pieza.cantidad) {
+    if (pieza.tipo === "producto") {
       trozos.push([...pendiente, pieza.texto].join(" "));
       pendiente = [];
-    } else if (detras) {
+    } else if ((detras || pieza.tipo === "veces") && trozos.length > 0) {
       trozos[trozos.length - 1] += ` ${pieza.texto}`;
     } else {
       pendiente.push(pieza.texto);
@@ -211,7 +239,7 @@ function separarProductosSueltos(segment: string, locale: Locale): string[] {
   }
 
   // Un solo producto se devuelve tal cual se escribió.
-  return trozos.length > 1 ? trozos : [segment];
+  return trozos.length > 1 && pendiente.length === 0 ? trozos : [segment];
 }
 
 /**
