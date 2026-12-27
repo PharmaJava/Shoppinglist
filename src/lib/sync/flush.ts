@@ -8,6 +8,7 @@ import {
   removeMutationIfUnchanged,
 } from "./outbox";
 import { setPendingCount } from "./pending-store";
+import { withoutEmptySection } from "./schema-compat";
 
 let inFlight: Promise<void> | null = null;
 let runAgain = false;
@@ -69,7 +70,9 @@ async function sendOperation(operation: QueuedMutation) {
     return { error, status };
   }
 
-  const { error, status } = await supabase.from(operation.table).upsert(operation.row as never);
+  const [row] =
+    operation.table === "list_items" ? withoutEmptySection([operation.row]) : [operation.row];
+  const { error, status } = await supabase.from(operation.table).upsert(row as never);
   return { error, status };
 }
 
