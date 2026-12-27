@@ -296,6 +296,12 @@ describe("varios productos escritos sin comas", () => {
     ["2 leche pan 3", "es"],
     ["leche 2 litros pan", "es"],
     ["pan leche x3", "es"],
+    ["yogur 0 azúcar", "es"],
+    ["2 yogur 0 azúcar", "es"],
+    ["galletas 5 cereales", "es"],
+    ["zumo 100 naranja", "es"],
+    ["harina 00 pizza", "es"],
+    ["yogurt 0 sugar", "en"],
   ] as const)("«%s» sigue siendo un solo producto", (escrito, idioma) => {
     expect(parseVoiceTranscript(escrito, idioma)).toHaveLength(1);
   });

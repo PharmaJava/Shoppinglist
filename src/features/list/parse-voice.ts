@@ -159,8 +159,8 @@ export function parseVoiceTranscript(transcript: string, locale: Locale): Parsed
 interface Pieza {
   tipo: "producto" | "cantidad" | "veces";
   texto: string;
-  /** Cantidad con unidad y sin «de»: no dice a quién acompaña. */
-  suelta: boolean;
+  /** «2 kg de»: con unidad y «de» se sabe que acompaña a lo que viene. */
+  clara: boolean;
 }
 
 /**
@@ -178,10 +178,11 @@ interface Pieza {
  * se arregla borrando una línea; partir "carne picada" en dos deja al usuario
  * con dos productos que no existen.
  *
- * Con cantidades sólo se parte si hay una **en medio** de la frase, con
- * productos a los dos lados: "leche pan 2 kg de tomates" son leche, pan y 2 kg
- * de tomates. Con la cantidad sólo al principio o al final es un producto de
- * varias palabras ("zumo naranja 2 l", "2 bottles of orange juice").
+ * Con cantidades sólo se parte si hay una **en medio** de la frase y no deja
+ * dudas: "leche pan 2 kg de tomates" son leche, pan y 2 kg de tomates; "leche
+ * 2 pan 3", cada cosa con la suya. Con la cantidad sólo al principio o al
+ * final, o con un número suelto en medio, es un producto de varias palabras
+ * ("zumo naranja 2 l", "yogur 0 azúcar", "galletas 5 cereales").
  */
 function separarProductosSueltos(segment: string, locale: Locale): string[] {
   const words = segment.split(/\s+/).filter(Boolean);
@@ -199,12 +200,12 @@ function separarProductosSueltos(segment: string, locale: Locale): string[] {
       piezas.push({
         tipo: veces ? "veces" : "cantidad",
         texto: words.slice(i, i + largo + conector).join(" "),
-        suelta: Boolean(cantidad?.unit) && !conector,
+        clara: Boolean(cantidad?.unit) && conector === 1,
       });
       i += largo + conector;
     } else {
       if (!isKnownProduct(palabra, locale)) return [segment];
-      piezas.push({ tipo: "producto", texto: palabra, suelta: false });
+      piezas.push({ tipo: "producto", texto: palabra, clara: false });
       i += 1;
     }
   }
@@ -219,10 +220,11 @@ function separarProductosSueltos(segment: string, locale: Locale): string[] {
   // ("leche 2 pan 3"). "x3" va detrás siempre.
   const detras = piezas[0]?.tipo === "producto" && piezas.at(-1)?.tipo !== "producto";
 
-  // "leche 2 litros pan": no se sabe de quién son los litros. Se deja junto.
-  if (!detras && enMedio.some((pieza) => pieza.tipo === "cantidad" && pieza.suelta)) {
-    return [segment];
-  }
+  // "galletas 5 cereales" o "leche 2 litros pan": no se sabe si el número es
+  // del nombre o de quién es. Se deja junto. «0» nunca es una cantidad.
+  const dudosa = (pieza: Pieza) =>
+    pieza.tipo === "cantidad" && (/^0+$/.test(pieza.texto) || (!detras && !pieza.clara));
+  if (enMedio.some(dudosa)) return [segment];
 
   const trozos: string[] = [];
   let pendiente: string[] = [];
