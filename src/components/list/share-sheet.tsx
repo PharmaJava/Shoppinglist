@@ -12,6 +12,7 @@ import type { ListRole, Locale } from "@/lib/supabase/types";
 import { MembersPanel } from "./members-panel";
 import { PushToggle } from "./push-toggle";
 import { SaveTemplateSheet } from "./save-template-sheet";
+import { useEscape } from "./use-escape";
 
 /**
  * Dirección del enlace de invitación.
@@ -83,6 +84,9 @@ export function ShareSheet({ listId, onClose }: { listId: string; onClose: () =>
   }, [listId, inviteRole, retries]);
 
   useEffect(loadMembers, [loadMembers]);
+
+  // Con «guardar plantilla» encima, Escape cierra ésa y no las dos.
+  useEscape(onClose, !saveTemplateOpen);
 
   async function handleCopy() {
     if (!url) return;
@@ -210,7 +214,7 @@ export function ShareSheet({ listId, onClose }: { listId: string; onClose: () =>
               href={`https://wa.me/?text=${encodeURIComponent(url)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex h-tap items-center justify-center rounded-xl bg-[#25D366] px-4 font-medium text-white"
+              className="flex h-tap items-center justify-center rounded-xl bg-[#25D366] px-4 font-medium text-[#06270f]"
             >
               {t("shareWhatsapp")}
             </a>

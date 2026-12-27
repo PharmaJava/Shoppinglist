@@ -97,7 +97,7 @@ export function AddItemBar({ listId, existingNormalized, packing }: AddItemBarPr
       : t("addPlaceholder");
 
   return (
-    <div className="sticky bottom-0 border-t border-border bg-surface-raised print:hidden">
+    <div className="sticky bottom-[var(--consent-h,0px)] border-t border-border bg-surface-raised print:hidden">
       {packing && (
         <fieldset className="flex min-w-0 items-center gap-2 overflow-x-auto px-3 pt-3 [scrollbar-width:none]">
           <legend className="sr-only">{tPacking("sectionsLabel")}</legend>

@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { ListItemRow, ListSectionRow } from "@/lib/supabase/types";
-import { fetchListWithItems } from "./api";
+import { fetchListWithItems, ListNotFoundError } from "./api";
 import { subscribeToList } from "./realtime";
 import type { ListWithItems } from "./types";
 
@@ -27,6 +27,9 @@ export function useList(listId: string) {
     queryKey,
     queryFn: () => fetchListWithItems(listId),
     enabled: Boolean(listId),
+    // Con la red floja se reintenta; si la lista no está, se dice enseguida en
+    // vez de dejar «Cargando…» siete segundos sin salida.
+    retry: (intentos, error) => !(error instanceof ListNotFoundError) && intentos < 3,
   });
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: queryKey se deriva de listId; incluir queryClient/queryKey causaría una resuscripción innecesaria en cada render.

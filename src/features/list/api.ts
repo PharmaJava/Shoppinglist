@@ -477,6 +477,13 @@ export async function duplicateList(
   return { list, items, sections };
 }
 
+export class ListNotFoundError extends Error {
+  constructor() {
+    super("Lista no encontrada.");
+    this.name = "ListNotFoundError";
+  }
+}
+
 export async function fetchListWithItems(listId: string): Promise<ListWithItems> {
   const supabase = getSupabaseBrowserClient();
 
@@ -502,6 +509,8 @@ export async function fetchListWithItems(listId: string): Promise<ListWithItems>
       .order("sort_key", { ascending: true }),
   ]);
 
+  // PGRST116: no hay fila que esta persona pueda ver. Reintentar no lo cambia.
+  if (listError?.code === "PGRST116" || (!listError && !list)) throw new ListNotFoundError();
   if (listError || !list) throw new Error(listError?.message ?? "Lista no encontrada.");
   if (itemsError) throw new Error(itemsError.message);
   if (sectionsError && !isMissingTable(sectionsError)) throw new Error(sectionsError.message);

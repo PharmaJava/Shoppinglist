@@ -159,28 +159,59 @@ export function parseVoiceTranscript(transcript: string, locale: Locale): Parsed
 /**
  * "leche pan tomate" son tres cosas, no una.
  *
- * Escribir sin comas es lo natural cuando se va rápido, y hasta ahora eso
- * creaba un único producto llamado "Leche pan tomate". Pero separar por
+ * Escribir sin comas es lo natural cuando se va rápido. Pero separar por
  * espacios a secas rompería "carne picada", "papel higiénico" o "queso de
  * cabra", que son un producto con nombre de dos palabras y son igual de
  * frecuentes.
  *
- * La regla que distingue un caso del otro: se parte **sólo si cada palabra,
- * ella sola, es un producto conocido** —del diccionario o del catálogo—. En
- * "carne picada", "picada" no lo es, así que no se toca. Equivocarse hacia
- * este lado es lo correcto: dejar junto lo que iba separado se arregla
- * borrando una línea; partir "carne picada" en dos deja al usuario con dos
- * productos que no existen.
+ * La regla que distingue un caso del otro: se parte **sólo si cada palabra que
+ * no sea una cantidad es, ella sola, un producto conocido** —del diccionario o
+ * del catálogo—. En "carne picada", "picada" no lo es, así que no se toca.
+ * Equivocarse hacia este lado es lo correcto: dejar junto lo que iba separado
+ * se arregla borrando una línea; partir "carne picada" en dos deja al usuario
+ * con dos productos que no existen.
  *
- * Las cantidades no estorban: un número o un "de" nunca es un producto
- * conocido, así que "dos litros de leche" ni se plantea partirse.
+ * La cantidad viaja con su producto: "leche pan 2 kg de tomates" son leche,
+ * pan y 2 kg de tomates. Si la frase acaba en cantidad y no empieza por ella
+ * ("leche 2 pan 3"), es que van detrás de cada cosa.
  */
 function separarProductosSueltos(segment: string, locale: Locale): string[] {
   const words = segment.split(/\s+/).filter(Boolean);
   if (words.length < 2) return [segment];
-  if (!words.every((word) => isKnownProduct(word, locale))) return [segment];
 
-  return words;
+  const piezas: Array<{ cantidad: boolean; texto: string }> = [];
+  for (let i = 0; i < words.length; ) {
+    const palabra = words[i] as string;
+    const largo = /^[x×]\d+([.,]\d+)?$/.test(palabra) ? 1 : readAmount(words, i)?.words;
+
+    if (largo) {
+      const conConector = TODOS_LOS_CONECTORES.includes(words[i + largo] ?? "") ? 1 : 0;
+      piezas.push({ cantidad: true, texto: words.slice(i, i + largo + conConector).join(" ") });
+      i += largo + conConector;
+    } else {
+      if (!isKnownProduct(palabra, locale)) return [segment];
+      piezas.push({ cantidad: false, texto: palabra });
+      i += 1;
+    }
+  }
+
+  const detras = piezas.at(-1)?.cantidad === true && piezas[0]?.cantidad === false;
+  const trozos: string[] = [];
+  let pendiente: string[] = [];
+
+  for (const pieza of piezas) {
+    if (!pieza.cantidad) {
+      trozos.push([...pendiente, pieza.texto].join(" "));
+      pendiente = [];
+    } else if (detras) {
+      trozos[trozos.length - 1] += ` ${pieza.texto}`;
+    } else {
+      pendiente.push(pieza.texto);
+    }
+  }
+
+  // Un solo producto se devuelve tal cual se escribió.
+  return trozos.length > 1 ? trozos : [segment];
 }
 
 /**

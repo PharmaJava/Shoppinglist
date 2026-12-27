@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { saveListAsTemplate } from "@/features/templates/api";
+import { useEscape } from "./use-escape";
 
 type Estado = "editando" | "guardando" | "hecho";
 
@@ -42,6 +43,8 @@ export function SaveTemplateSheet({
       setEstado("editando");
     }
   }
+
+  useEscape(onClose);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center print:hidden sm:items-center">

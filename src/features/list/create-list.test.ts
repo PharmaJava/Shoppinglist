@@ -86,7 +86,7 @@ describe("crear una lista con productos", () => {
 
     const [lista, productos] = servidor.peticiones;
     expect(Object.keys(lista?.filas as object)).not.toContain("kind");
-    for (const fila of productos?.filas as object[]) {
+    for (const fila of (productos?.filas ?? []) as object[]) {
       expect(Object.keys(fila)).not.toContain("section_id");
     }
   });

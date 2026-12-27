@@ -221,7 +221,7 @@ export function ListView({ listId }: { listId: string }) {
       {justDeleted && (
         <div
           role="status"
-          className="sticky bottom-0 z-10 flex items-center justify-between gap-3 border-t border-border bg-on-surface px-4 py-3 text-sm text-surface print:hidden"
+          className="sticky bottom-[var(--consent-h,0px)] z-10 flex items-center justify-between gap-3 border-t border-border bg-on-surface px-4 py-3 text-sm text-surface print:hidden"
         >
           <span className="truncate">{t("deleted")}</span>
           <button

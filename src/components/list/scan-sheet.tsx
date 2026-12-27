@@ -8,6 +8,7 @@ import { useBarcodeScanner } from "@/features/barcode/use-barcode-scanner";
 import { categorize } from "@/features/list/categorize";
 import { useAddParsedItems } from "@/features/list/use-list-mutations";
 import type { Locale } from "@/lib/supabase/types";
+import { useEscape } from "./use-escape";
 
 type Hallazgo =
   | { estado: "nada" }
@@ -102,6 +103,8 @@ export function ScanSheet({ listId, onCerrar }: { listId: string; onCerrar: () =
   }
 
   const codigoTecleadoVale = esCodigoValido(normalizarCodigo(tecleado));
+
+  useEscape(onCerrar);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center print:hidden sm:items-center">

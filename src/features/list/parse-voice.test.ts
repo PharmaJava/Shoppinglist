@@ -265,6 +265,27 @@ describe("varios productos escritos sin comas", () => {
     ]);
   });
 
+  /** Una sola cantidad no puede anular la separación de todo lo demás. */
+  it("la cantidad viaja con su producto y el resto se separa igual", () => {
+    expect(parseVoiceTranscript("leche pan 2 kg de tomates, huevos", "es")).toEqual([
+      { name: "Leche", qty: null, unit: null },
+      { name: "Pan", qty: null, unit: null },
+      { name: "Tomates", qty: 2, unit: "kg" },
+      { name: "Huevos", qty: null, unit: null },
+    ]);
+  });
+
+  it("si las cantidades van detrás, cada una se queda con lo suyo", () => {
+    expect(parseVoiceTranscript("leche 2 pan 3", "es")).toEqual([
+      { name: "Leche", qty: 2, unit: null },
+      { name: "Pan", qty: 3, unit: null },
+    ]);
+    expect(parseVoiceTranscript("pan leche x3", "es")).toEqual([
+      { name: "Pan", qty: null, unit: null },
+      { name: "Leche", qty: 3, unit: null },
+    ]);
+  });
+
   it("y también en inglés", () => {
     const result = parseVoiceTranscript("milk bread tomatoes", "en");
 
